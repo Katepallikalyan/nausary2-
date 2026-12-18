@@ -1,0 +1,16 @@
+{
+  "name": "Aranya Atelier Botanical Nursery",
+  "short_name": "Aranya Atelier",
+  "description": "Luxury plant nursery, interactive 3D botanical specimens, and bespoke landscape design.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1D14",
+  "theme_color": "#0B1D14",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

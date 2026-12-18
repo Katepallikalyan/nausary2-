@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-forest-deep: #0b1d14;
+  --bg-forest-rich: #132b1e;
+  --bg-ivory: #f7f4ec;
+  --bg-beige: #eae2d3;
+  --ink-dark: #14241b;
+  --ink-muted: #4b5c51;
+  --ink-light: #e6e2d8;
+  --gold-champagne: #c49e5b;
+  --gold-bright: #d8b779;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-forest-deep);
+    color: var(--bg-ivory);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: clip;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  section[id] {
+    scroll-margin-top: 5.25rem;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold-bright);
+    outline-offset: 3px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle organic grain overlay for luxury print tactility */
+.botanical-grain {
+  background-image: radial-gradient(rgba(196, 158, 91, 0.08) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Custom subtle scrollbars for drawers */
+.atelier-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.atelier-scroll::-webkit-scrollbar-track {
+  background: rgba(11, 29, 20, 0.08);
+}
+
+.atelier-scroll::-webkit-scrollbar-thumb {
+  background: rgba(196, 158, 91, 0.55);
+  border-radius: 9999px;
+}
+
+/* Reduced motion overrides */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

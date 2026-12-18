@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Aranya Studio Asset Renderer</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #0b1d14;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from 'three';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+      import { buildBotanicalSpecimen } from '/src/three/botanicalBuilders.ts';
+      import { buildArchitecturalTerraceOrGarden } from '/src/three/architecturalGardenBuilder.ts';
+      import { createStonePlanterTextures } from '/src/three/proceduralTextures.ts';
+
+      window.renderStudioScene = async (job) => {
+        const { width, height, kind, modelType, accentHex, angleOffset = 0, camPos, lookAt, mood = 'ivory' } = job;
+
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          preserveDrawingBuffer: true,
+          powerPreference: 'high-performance',
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, height);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+
+        document.body.innerHTML = '';
+        document.body.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        scene.environmentIntensity = 0.65;
+
+        const disposables = [];
+        const textures = [];
+
+        if (kind === 'plant' || kind === 'category') {
+          const isDarkMood = mood === 'forest';
+          scene.background = new THREE.Color(isDarkMood ? 0x0f2419 : 0xe8dfd0);
+          scene.fog = new THREE.FogExp2(isDarkMood ? 0x0f2419 : 0xe8dfd0, 0.045);
+
+          const wallTex = createStonePlanterTextures(isDarkMood ? 'basalt' : 'travertine', textures);
+          wallTex.map.repeat.set(3, 3);
+
+          // Curved seamless architectural studio cyclorama + back plaster wall
+          const backWallMat = new THREE.MeshStandardMaterial({
+            map: wallTex.map,
+            bumpMap: wallTex.bumpMap,
+            bumpScale: 0.014,
+            color: isDarkMood ? 0x162c20 : 0xebe3d4,
+            roughness: 0.88,
+          });
+          const backWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), backWallMat);
+          backWall.position.set(0, 2.5, -1.65);
+          backWall.receiveShadow = true;
+          scene.add(backWall);
+
+          // Travertine architectural plinth
+          const floorMat = new THREE.MeshStandardMaterial({
+            map: wallTex.map,
+            bumpMap: wallTex.bumpMap,
+            bumpScale: 0.012,
+            color: isDarkMood ? 0x1c3326 : 0xded3bf,
+            roughness: 0.78,
+          });
+          const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), floorMat);
+          floor.rotation.x = -Math.PI / 2;
+          floor.receiveShadow = true;
+          scene.add(floor);
+
+          // Brass architectural wall inlay strip
+          const inlay = new THREE.Mesh(
+            new THREE.BoxGeometry(10, 0.015, 0.02),
+            new THREE.MeshStandardMaterial({ color: 0xc49e5b, metalness: 0.85, roughness: 0.3 })
+          );
+          inlay.position.set(0, 1.35, -1.63);
+          scene.add(inlay);
+
+          // Out-of-frame architectural gobo slats (behind camera/keylight, never inside FOV)
+          const goboMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+          for (let i = -3; i <= 3; i++) {
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8, 0.08), goboMat);
+            slat.position.set(5.6 + i * 0.52, 3.2, 5.2);
+            slat.rotation.z = 0.28;
+            slat.castShadow = true;
+            scene.add(slat);
+          }
+
+          // Lighting
+          scene.add(new THREE.AmbientLight(0xfff8ec, isDarkMood ? 0.55 : 0.72));
+          const keyLight = new THREE.DirectionalLight(0xfff0d4, isDarkMood ? 2.45 : 2.15);
+          keyLight.position.set(6.2, 4.6, 5.8);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.set(2048, 2048);
+          keyLight.shadow.camera.near = 0.5;
+          keyLight.shadow.camera.far = 20;
+          keyLight.shadow.camera.left = -4.2;
+          keyLight.shadow.camera.right = 4.2;
+          keyLight.shadow.camera.top = 4.2;
+          keyLight.shadow.camera.bottom = -1.8;
+          keyLight.shadow.bias = -0.0005;
+          keyLight.shadow.radius = 3.5;
+          scene.add(keyLight);
+
+          const rimLight = new THREE.DirectionalLight(0xd8b779, isDarkMood ? 1.2 : 0.6);
+          rimLight.position.set(-3.2, 2.4, -1.0);
+          scene.add(rimLight);
+
+          const specimen = buildBotanicalSpecimen(modelType, accentHex);
+          specimen.group.rotation.y = angleOffset;
+          scene.add(specimen.group);
+          disposables.push(specimen.dispose);
+
+          if (kind === 'category') {
+            const companion = buildBotanicalSpecimen(job.companionType || 'planter', '#C49E5B');
+            companion.group.position.set(-1.05, 0, -0.45);
+            companion.group.scale.setScalar(0.76);
+            companion.group.rotation.y = 0.85;
+            scene.add(companion.group);
+            disposables.push(companion.dispose);
+
+            const companion2 = buildBotanicalSpecimen(job.companionType2 || 'medicinal', '#4F7A4D');
+            companion2.group.position.set(1.02, 0, -0.5);
+            companion2.group.scale.setScalar(0.82);
+            companion2.group.rotation.y = -0.65;
+            scene.add(companion2.group);
+            disposables.push(companion2.dispose);
+          }
+
+          // Compute exact bounding box to frame perfectly
+          const box = new THREE.Box3().setFromObject(specimen.group);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+
+          const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
+          const maxDim = Math.max(size.y, size.x * 1.15);
+          const dist = maxDim / (2 * Math.tan(THREE.MathUtils.degToRad(34 * 0.5))) * 1.28;
+          camera.position.set(
+            camPos ? camPos[0] : (kind === 'category' ? 0.25 : 0.35),
+            camPos ? camPos[1] : center.y + size.y * 0.1,
+            camPos ? camPos[2] : Math.max(2.4, dist)
+          );
+          camera.lookAt(
+            lookAt ? lookAt[0] : 0,
+            lookAt ? lookAt[1] : center.y - size.y * 0.03,
+            lookAt ? lookAt[2] : 0
+          );
+
+          renderer.render(scene, camera);
+        } else {
+          // Architectural landscape scene (Before/After/Gallery/Services)
+          const isBefore = job.archVariant.endsWith('before');
+          const bgHex = isBefore ? 0xcfd6dc : job.archVariant === 'commercial-atrium' ? 0x102117 : 0xdfd3bf;
+          scene.background = new THREE.Color(bgHex);
+          scene.fog = new THREE.FogExp2(bgHex, isBefore ? 0.028 : 0.022);
+
+          const arch = buildArchitecturalTerraceOrGarden(job.archVariant);
+          scene.add(arch.root);
+          disposables.push(arch.dispose);
+
+          scene.add(new THREE.AmbientLight(isBefore ? 0xdbe2e8 : 0xffe8c6, isBefore ? 0.85 : 0.55));
+          const sun = new THREE.DirectionalLight(isBefore ? 0xf5f8fa : 0xffd79c, isBefore ? 1.45 : 2.5);
+          sun.position.set(isBefore ? 2 : 7.5, isBefore ? 10 : 6.2, isBefore ? 3 : 6.5);
+          sun.castShadow = true;
+          sun.shadow.mapSize.set(2048, 2048);
+          sun.shadow.camera.near = 1;
+          sun.shadow.camera.far = 30;
+          sun.shadow.camera.left = -8;
+          sun.shadow.camera.right = 8;
+          sun.shadow.camera.top = 8;
+          sun.shadow.camera.bottom = -8;
+          sun.shadow.bias = -0.0005;
+          sun.shadow.radius = 2.5;
+          scene.add(sun);
+
+          const fill = new THREE.DirectionalLight(0x88b09b, isBefore ? 0.3 : 0.55);
+          fill.position.set(-6, 4, 5);
+          scene.add(fill);
+
+          const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 80);
+          camera.position.set(...(camPos || [5.6, 2.85, 6.1]));
+          camera.lookAt(...(lookAt || [-0.7, 1.05, -1.2]));
+          renderer.render(scene, camera);
+        }
+
+        const dataUrl = renderer.domElement.toDataURL('image/png');
+        disposables.forEach((fn) => fn());
+        textures.forEach((t) => t.dispose());
+        envTex.dispose();
+        pmrem.dispose();
+        renderer.dispose();
+        return dataUrl;
+      };
+
+      window.__STUDIO_READY__ = true;
+    </script>
+  </body>
+</html>
